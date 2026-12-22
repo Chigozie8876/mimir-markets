@@ -128,3 +128,18 @@ test("formatUsdcBareAtomic groups whole values and rounds at 2 decimals", () => 
   assert.equal(formatUsdcBareAtomic(10000000n), "1");
   assert.equal(formatUsdcBareAtomic(1234500000n), "123.45");
 });
+
+test("atomic stake fields survive the JSON VS cache and sum exactly above 2^53", async () => {
+  const { getVSTotalPotAtomic } = await import("../../lib/contract");
+  const creator = 9_007_199_254_740_993n; // 2^53 + 1, not representable as a number
+  const row = JSON.parse(
+    JSON.stringify({
+      creator_stake_atomic: creator.toString(),
+      total_challenger_stake_atomic: "7",
+    }),
+  );
+  assert.equal(getVSTotalPotAtomic(row), creator + 7n);
+  assert.equal(getVSTotalPotAtomic({ ...row, total_pot_atomic: "42" }), 42n);
+  assert.equal(getVSTotalPotAtomic({ creator_stake_atomic: "1.5", total_challenger_stake_atomic: "1" } as never), null);
+  assert.equal(formatUsdcBareAtomic(creator.toString()), "900,719,925.47");
+});
